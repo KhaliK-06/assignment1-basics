@@ -1,17 +1,19 @@
 import regex as re
 import os
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import BinaryIO
 from multiprocessing import Pool
 
 class BPE_Trainer:
     def __init__(self, vocab_size=512, special_tokens=None):
+
         self.vocab_size = vocab_size
-        self.special_tokens = special_tokens
+        self.special_tokens = special_tokens or []
+        assert vocab_size >= 256 + len(self.special_tokens)
 
         self.vocab = {i: bytes([i]) for i in range(256)}
-        for i in range(len(special_tokens)):
-             self.vocab[i+256] = self.special_tokens[i].encode('utf-8')
+        for i, tok in enumerate(self.special_tokens):
+            self.vocab[i + 256] = tok.encode("utf-8")
 
         self.merges = [] # list[tuple[bytes, bytes]]
         self.next_id = len(self.vocab)
@@ -23,7 +25,6 @@ class BPE_Trainer:
     def train_bpe(self, input_path: str, num_processes=4):
 
         with open(input_path, "rb") as f:
-            text = f.read()
             boundaries = find_chunk_boundaries(f, num_processes, b"<|endoftext|>")
 
         tasks = [(input_path, start, end, self.special_tokens) for start, end in zip(boundaries[:-1], boundaries[1:])]
@@ -44,19 +45,19 @@ class BPE_Trainer:
                 break
             
 
-        return self.vocab, self.merge
+        return self.vocab, self.merges
 
     def init_stats(self):
         for word, freq in self.word_freq.items():
             for pair in zip(word, word[1:]):
-                self.pair_freq[pair] += 1
+                self.pair_freq[pair] += freq
                 self.pair_to_words[pair].add(word)
 
     def merge(self) -> bool:
-        if self.pair_freq:
+        if not self.pair_freq:
             return False
 
-        best_pair = max(self.pair_freq, key=lambda p:tuple(self.pair_freq[p], p))
+        best_pair = max(self.pair_freq, key=lambda p:(self.pair_freq[p], p))
 
         new_token = (best_pair[0] + best_pair[1])
         self.vocab[self.next_id] = new_token
@@ -67,18 +68,21 @@ class BPE_Trainer:
         for word in affected_words:
             freq = self.word_freq[word]
             
-            for pair in zip(word, word[1:]):
-                self.pair_freq[pair] -= freq
-                self.pair_to_words[pair].discard(word)
+            pair_counts = Counter(zip(word, word[1:]))
+            for pair, cnt in pair_counts.items():
+                self.pair_freq[pair] -= freq * cnt
                 if self.pair_freq[pair] <= 0:
                     del self.pair_freq[pair]
+                self.pair_to_words[pair].discard(word)
+                if not self.pair_to_words[pair]:
+                    del self.pair_to_words[pair]
 
             new_word = []
             j = 0
 
             while j < len(word):
-                if j < len(word) - 1 and (word[j], word[j + 1] == new_token):
-                    new_word.append(word[j], word[j + 1])
+                if j < len(word) - 1 and ((word[j] + word[j + 1]) == new_token):
+                    new_word.append(new_token)
                     j += 2
                 else:
                     new_word.append(word[j])
