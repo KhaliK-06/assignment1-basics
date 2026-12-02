@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两个分词器对比 · TinyStories 10k vs OWT 32k</title>
+<style>
+  :root{
+    --bg:#faf9f7; --card:#ffffff; --ink:#1c1c1a; --muted:#6b6862; --line:#e6e2db;
+    --ts:#2f6f6a; --ts-soft:#e3efed; --owt:#b4562f; --owt-soft:#f7e7df;
+    --warn:#a8422a; --ok:#2f6f4f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.65 -apple-system,"PingFang SC","Noto Sans CJK SC","Source Han Sans SC",system-ui,sans-serif;
+       -webkit-font-smoothing:antialiased}
+  .wrap{max-width:960px;margin:0 auto;padding:56px 28px 96px}
+  header{border-bottom:2px solid var(--ink);padding-bottom:22px;margin-bottom:40px}
+  .kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  h1{font-size:34px;line-height:1.25;margin:0 0 12px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:15px;margin:0}
+  h2{font-size:20px;margin:52px 0 8px;letter-spacing:-.005em}
+  h2 .num{color:var(--muted);font-weight:400;font-size:15px;margin-right:10px;font-variant-numeric:tabular-nums}
+  h3{font-size:15px;margin:28px 0 8px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+  p{margin:10px 0}
+  .lead{font-size:17px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:22px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+  .card.ts{border-top:3px solid var(--ts)}
+  .card.owt{border-top:3px solid var(--owt)}
+  .card h4{margin:0 0 4px;font-size:17px}
+  .card .tag{font-size:12px;color:var(--muted);letter-spacing:.04em}
+  .kv{margin:12px 0 0;font-size:14px}
+  .kv div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line)}
+  .kv div:last-child{border-bottom:none}
+  .kv span:first-child{color:var(--muted)}
+  .kv span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14.5px}
+  th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{font-size:12.5px;letter-spacing:.03em;color:var(--muted);font-weight:600;
+           border-bottom:1.5px solid var(--ink)}
+  tbody tr:hover{background:#f6f3ee}
+  td.num,th.num{font-variant-numeric:tabular-nums}
+  .win{color:var(--ok);font-weight:700}
+  .lose{color:var(--warn);font-weight:600}
+  .chart{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 18px 8px;margin:20px 0}
+  .chart figcaption{font-size:13px;color:var(--muted);padding:6px 6px 10px;line-height:1.55}
+  .legend{display:flex;gap:18px;font-size:13px;color:var(--muted);padding:0 6px 6px}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .bar-row{display:grid;grid-template-columns:150px 1fr 92px;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+  .bar-row .lbl{color:var(--muted)}
+  .bar-track{background:#efece6;border-radius:6px;height:20px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:6px}
+  .bar-val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  ul{margin:10px 0;padding-left:22px}
+  li{margin:6px 0}
+  code{background:#f2efe9;padding:1px 5px;border-radius:4px;font-size:.9em;
+       font-family:"SF Mono",Menlo,Consolas,monospace}
+  .note{border-left:3px solid var(--line);padding:2px 0 2px 16px;color:var(--muted);font-size:14px;margin:18px 0}
+  .callout{background:var(--ts-soft);border-radius:10px;padding:16px 20px;margin:22px 0;font-size:15px}
+  .callout.warn{background:var(--owt-soft)}
+  .callout b{color:var(--ink)}
+  .tok{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:5px;
+       padding:1px 6px;margin:2px 2px;font-family:"SF Mono",Menlo,monospace;font-size:12.5px}
+  .tok.blue{background:var(--ts-soft);border-color:#c9dedb}
+  .tok.red{background:var(--owt-soft);border-color:#eccdbc}
+  .foot{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+  @media (max-width:720px){.grid2{grid-template-columns:1fr}.wrap{padding:32px 18px 64px}h1{font-size:26px}
+    .bar-row{grid-template-columns:110px 1fr 76px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">CS336 · Assignment 1 · Tokenizer</div>
+  <h1>同一个 BPE 实现，两份词表<br>TinyStories-10k vs OpenWebText-32k</h1>
+  <p class="sub">评测集：两个语料各自的验证集，各取前 4 MiB（按文档边界截断）。编码器按训练时相同的预分词正则与 merges 顺序重实现。</p>
+</header>
+
+<p class="lead">结论先说：<b>这不是“32k 版更强”的关系，而是两个各管一段的分词器。</b>
+TinyStories 分词器在儿童故事上做到接近“一词一 token”（1.01 token/词），但离开领域后膨胀 50%；
+OWT 分词器在自己的网页文本上明显更强（1.09 token/词，比前者少 27.6% 的 token），可代价是 3.2 倍词表和 42 倍训练时间。</p>
+
+<div class="grid2">
+  <div class="card ts">
+    <h4>bpe_tinystories</h4>
+    <div class="tag">语料：TinyStoriesV2-GPT4-train</div>
+    <div class="kv">
+      <div><span>词表 / merges</span><span>10,000 / 9,743</span></div>
+      <div><span>训练耗时</span><span>281.6 s</span></div>
+      <div><span>峰值内存</span><span>0.13 GB</span></div>
+      <div><span>平均 token 长度</span><span>5.79 B</span></div>
+      <div><span>最长 token</span><span style="font-family:monospace">“ accomplishment” · 15 B</span></div>
+    </div>
+  </div>
+  <div class="card owt">
+    <h4>bpe_owt</h4>
+    <div class="tag">语料：owt_train（OpenWebText）</div>
+    <div class="kv">
+      <div><span>词表 / merges</span><span>32,000 / 31,743</span></div>
+      <div><span>训练耗时</span><span>11,759.5 s</span></div>
+      <div><span>峰值内存</span><span>8.91 GB</span></div>
+      <div><span>平均 token 长度</span><span>6.34 B</span></div>
+      <div><span>最长 token</span><span style="font-family:monospace">“ÃÂ”×16 · 64 B</span></div>
+    </div>
+  </div>
+</div>
+
+<h2><span class="num">01</span>最公平的指标：每词消耗几个 token</h2>
+<p>比较压缩率时不要只看 bytes/token——它同时混入了“单词本身有多长”这个变量：
+TinyStories 的平均词长只有约 4.15 B，而 OWT 约 4.84 B，所以同一个分词器在 OWT 上天然会显得 bytes/token 更高。
+真正衡量分词效率的是<b>预分词单元（近似词）平均被切成几个 token</b>，越接近 1.0 越好。</p>
+
+<div class="chart">
+  <div class="legend">
+    <span><i style="background:var(--ts)"></i>TinyStories-10k</span>
+    <span><i style="background:var(--owt)"></i>OWT-32k</span>
+    <span style="margin-left:auto">虚线 = 每词 1 token 的理想下界</span>
+  </div>
+  <svg viewBox="0 0 680 300" width="100%" role="img" aria-label="每词 token 数对比">
+    <!-- gridlines -->
+    <g stroke="#e6e2db" stroke-width="1">
+      <line x1="72" y1="250" x2="648" y2="250"/>
+      <line x1="72" y1="197.4" x2="648" y2="197.4" stroke-dasharray="2 4"/>
+      <line x1="72" y1="144.8" x2="648" y2="144.8" stroke-dasharray="2 4"/>
+      <line x1="72" y1="92.2"  x2="648" y2="92.2" stroke-dasharray="2 4"/>
+      <line x1="72" y1="39.6"  x2="648" y2="39.6" stroke-dasharray="2 4"/>
+    </g>
+    <g font-size="11" fill="#6b6862" text-anchor="end">
+      <text x="62" y="254">0</text>
+      <text x="62" y="201.4">0.4</text>
+      <text x="62" y="148.8">0.8</text>
+      <text x="62" y="96.2">1.2</text>
+      <text x="62" y="43.6">1.6</text>
+    </g>
+    <!-- ideal line -->
+    <line x1="72" y1="118.25" x2="648" y2="118.25" stroke="#8a8578" stroke-width="1" stroke-dasharray="6 4"/>
+    <text x="642" y="112" font-size="11" fill="#8a8578" text-anchor="end">1.0 = 一词一 token</text>
+
+    <!-- group 1: TinyStories text : 1.009 / 1.037 -->
+    <rect x="148" y="117.6" width="66" height="132.4" rx="4" fill="#2f6f6a"/>
+    <rect x="222" y="113.9" width="66" height="136.1" rx="4" fill="#b4562f"/>
+    <text x="181" y="108" font-size="13" fill="#2f6f6a" text-anchor="middle" font-weight="600">1.009</text>
+    <text x="255" y="104" font-size="13" fill="#b4562f" text-anchor="middle" font-weight="600">1.037</text>
+    <text x="218" y="274" font-size="13" fill="#1c1c1a" text-anchor="middle">TinyStories 验证集</text>
+
+    <!-- group 2: OWT text : 1.510 / 1.094 -->
+    <rect x="448" y="51.8" width="66" height="198.2" rx="4" fill="#2f6f6a"/>
+    <rect x="522" y="106.4" width="66" height="143.6" rx="4" fill="#b4562f"/>
+    <text x="481" y="42" font-size="13" fill="#2f6f6a" text-anchor="middle" font-weight="600">1.510</text>
+    <text x="555" y="96" font-size="13" fill="#b4562f" text-anchor="middle" font-weight="600">1.094</text>
+    <text x="518" y="274" font-size="13" fill="#1c1c1a" text-anchor="middle">OWT 验证集</text>
+  </svg>
+  <figcaption>纵轴：预分词单元平均被切成几个 token。左组两个分词器几乎打平（TinyStories 略胜 2.8%），右组 OWT 分词器领先 38%——段誉只在自家语料上成立。</figcaption>
+</div>
+
+<table>
+  <thead>
+    <tr><th>分词器</th><th>语料</th><th class="num">token 数</th><th class="num">B/token</th>
+        <th class="num">token/词</th><th class="num">词表使用率</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>TinyStories-10k</td><td>TinyStories</td><td class="num">1,019,078</td><td class="num">4.116</td>
+        <td class="num win">1.009</td><td class="num">7,103 · 71.0%</td></tr>
+    <tr><td>OWT-32k</td><td>TinyStories</td><td class="num">1,047,483</td><td class="num">4.004</td>
+        <td class="num">1.037</td><td class="num lose">6,883 · 21.5%</td></tr>
+    <tr><td>TinyStories-10k</td><td>OWT</td><td class="num">1,308,075</td><td class="num">3.205</td>
+        <td class="num lose">1.510</td><td class="num">8,328 · 83.3%</td></tr>
+    <tr><td>OWT-32k</td><td>OWT</td><td class="num win">947,277</td><td class="num">4.426</td>
+        <td class="num win">1.094</td><td class="num">28,319 · 88.5%</td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <b>同一段 OWT 文本，token 数差 38%。</b>用 32k 词表比用 10k 的 TinyStories 词表少 360,798 个 token（1.308M → 0.947M），
+  相当于同样一块 4 MiB 文本少跑 27.6% 的序列长度。而在 TinyStories 文本上，多出来的 22k 词反倒多花 2.8% 的 token。
+</div>
+
+<h2><span class="num">02</span>词表实际被用到了多少</h2>
+<p>词表大小是名义值，真正决定容量的是“实际被激活的 id 有多少”。这一项把两者的性格差异暴露得很清楚：</p>
+
+<div class="chart">
+  <div class="bar-row">
+    <div class="lbl">TS-10k ｜ TS 文本</div>
+    <div class="bar-track"><div class="bar-fill" style="width:71.0%;background:var(--ts)"></div></div>
+    <div class="bar-val">71.0%</div>
+  </div>
+  <div class="bar-row">
+    <div class="lbl">TS-10k ｜ OWT 文本</div>
+    <div class="bar-track"><div class="bar-fill" style="width:83.3%;background:var(--ts)"></div></div>
+    <div class="bar-val">83.3%</div>
+  </div>
+  <div class="bar-row">
+    <div class="lbl">OWT-32k ｜ OWT 文本</div>
+    <div class="bar-track"><div class="bar-fill" style="width:88.5%;background:var(--owt)"></div></div>
+    <div class="bar-val">88.5%</div>
+  </div>
+  <div class="bar-row">
+    <div class="lbl">OWT-32k ｜ TS 文本</div>
+    <div class="bar-track"><div class="bar-fill" style="width:21.5%;background:var(--owt)"></div></div>
+    <div class="bar-val">21.5%</div>
+  </div>
+  <figcaption>OWT 分词器在 TinyStories 上只激活了 6,883 个 id——78.5% 的词表是“死重”，却仍要付出 embedding 与 softmax 的参数量和显存。</figcaption>
+</div>
+
+<h3>token 出现频次的集中度</h3>
+<table>
+  <thead><tr><th>分词器 ｜ 文本</th><th class="num">覆盖 50% 出现次数</th><th class="num">覆盖 90%</th><th class="num">id ≥ 8192 的占比</th></tr></thead>
+  <tbody>
+    <tr><td>TS-10k ｜ TS</td><td class="num">42 个 token</td><td class="num">742</td><td class="num">0.2%</td></tr>
+    <tr><td>OWT-32k ｜ TS</td><td class="num">45 个</td><td class="num">803</td><td class="num">9.3%</td></tr>
+    <tr><td>TS-10k ｜ OWT</td><td class="num">145 个</td><td class="num">1,754</td><td class="num">2.9%</td></tr>
+    <tr><td>OWT-32k ｜ OWT</td><td class="num">206 个</td><td class="num">7,743</td><td class="num">13.4%</td></tr>
+  </tbody>
+</table>
+<p>OWT 文本的长尾远比故事文本厚：要覆盖 90% 的出现次数需要 7,743 个 token，是 TinyStories 的 10 倍多。
+这也解释了为什么 32k 词表在 OWT 上“装得下”——它的尾部有 13.4% 的真实流量，不是扩容的虚荣。</p>
+
+<h2><span class="num">03</span>词表里到底装了什么</h2>
+<p>两个词表有 7,319 个 token 完全重合（占 TS 词表的 73%）。剩下的部分才是各自的“人格”：</p>
+
+<h3>词表成分</h3>
+<table>
+  <thead><tr><th>类别</th><th class="num">TinyStories-10k</th><th class="num">OWT-32k</th></tr></thead>
+  <tbody>
+    <tr><td>纯 ASCII 字母（含前导空格）</td><td class="num">9,729 <span style="color:var(--muted)">97.3%</span></td><td class="num">30,488 <span style="color:var(--muted)">95.3%</span></td></tr>
+    <tr><td>其中“整词”形态（空格 + ≥3 字母小写）</td><td class="num">5,987 <span style="color:var(--muted)">59.9%</span></td><td class="num">14,310 <span style="color:var(--muted)">44.7%</span></td></tr>
+    <tr><td>标点 / 数字</td><td class="num">108</td><td class="num">943 <span style="color:var(--muted)">2.9%</span></td></tr>
+    <tr><td>含非 ASCII 字符（可解码）</td><td class="num">18</td><td class="num">349 <span style="color:var(--muted)">1.1%</span></td></tr>
+    <tr><td>非合法 UTF-8（纯字节片段）</td><td class="num">130</td><td class="num">210</td></tr>
+    <tr><td>平均 token 字节长度</td><td class="num">5.79 B</td><td class="num">6.34 B</td></tr>
+  </tbody>
+</table>
+<p>TinyStories 词表 97% 是纯 ASCII，本质上是一本<b>儿童英语词典</b>：空格开头的整词占了六成。
+OWT 词表则保留了约 3% 的标点/数字槽位和第 1.1% 的非 ASCII 槽位——这是网页文本必须付的“税”，也让它在代码、数字、欧洲语言上不至于完全失能。</p>
+
+<h3>最长 token：两种“过拟合”</h3>
+<p>TinyStories 的最长 token 全是 14–15 字节的英文长词，说明 9.7k merges 已经被这个小语料的词汇量喂饱了：</p>
+<p>
+  <span class="tok blue"> accomplishment</span><span class="tok blue"> disappointment</span>
+  <span class="tok blue"> responsibility</span><span class="tok blue"> uncomfortable</span>
+  <span class="tok blue"> compassionate</span><span class="tok blue"> understanding</span>
+</p>
+<p>OWT 的最长 token 则全是排版垃圾和编码噪声——64 字节的 <code>ÃÂ</code> 重复串（网页被二次编码产生的 mojibake）、
+60 个连字符、32 个下划线、32 个等号：</p>
+<p>
+  <span class="tok red">ÃÂ ×16（64 B）</span><span class="tok red">- - - - …（60 B）</span>
+  <span class="tok red">———————（48 B）</span><span class="tok red">________（32 B）</span>
+  <span class="tok red">========（32 B）</span>
+</p>
+<div class="callout warn">
+  <b>这是 OWT 词表的一处真实浪费。</b>32k 里最大、最“贵”的那些槽位，被分给了分隔线、mojibake 和空白填充——
+  它们在语料中出现频次高，但对语言建模几乎没有信息增益。清洗一遍 HTML 残留后重训，同样的 32k 能换来更好的压缩率。
+</div>
+
+<h3>领域专属 token（只在一边出现，且较长）</h3>
+<p><b>只有 TinyStories 有：</b>
+  <span class="tok blue"> congratulated</span><span class="tok blue"> granddaughter</span>
+  <span class="tok blue"> caterpillars</span><span class="tok blue"> marshmallows</span>
+  <span class="tok blue"> strawberries</span><span class="tok blue"> veterinarian</span>
+</p>
+<p><b>只有 OWT 有：</b>
+  <span class="tok red">————————————————</span><span class="tok red">********************************</span>
+  <span class="tok red">................................</span><span class="tok red">________________________________</span>
+  <span class="tok red">ÃÂÃÂÃÂ…</span>
+</p>
+
+<h2><span class="num">04</span>代价：训练与推理</h2>
+<table>
+  <thead><tr><th>项</th><th class="num">TinyStories-10k</th><th class="num">OWT-32k</th><th class="num">倍数</th></tr></thead>
+  <tbody>
+    <tr><td>训练时间</td><td class="num">281.6 s</td><td class="num">11,759.5 s</td><td class="num">×41.7</td></tr>
+    <tr><td>峰值 RSS</td><td class="num">0.13 GB</td><td class="num">8.91 GB</td><td class="num">×68.5</td></tr>
+    <tr><td>词表大小</td><td class="num">10,000</td><td class="num">32,000</td><td class="num">×3.2</td></tr>
+    <tr><td>embedding + unembedding 参数（d=768）</td><td class="num">15.4 M</td><td class="num">49.2 M</td><td class="num">×3.2</td></tr>
+    <tr><td>编码 4 MiB 耗时（单线程，带预分词缓存）</td><td class="num">0.46 s</td><td class="num">0.77 s</td><td class="num">×1.7</td></tr>
+  </tbody>
+</table>
+<p class="note">编码耗时包含了 Python 层的循环开销，绝对数值不必当真；有意义的只是 OWT 多出来的 22k merges 让每个词要扫更多次 rank 表。
+训练耗时/内存的差距也不是 32k 本身造成的（词表只占一小部分），主因是 OWT 语料大 5.3 倍、预分词单元多得多——两个训练脚本调用的是同一份 <code>BPE_Trainer</code>。</p>
+
+<h2><span class="num">05</span>该用哪个</h2>
+<ul>
+  <li><b>训 TinyStories 模型：</b>用 10k 的 TinyStories 词表。1.009 token/词说明它已经贴着理论下界，
+      再扩词表几乎不会减少序列长度，只会让 embedding 变胖。<b>不要</b>把 OWT 词表拿来跑 TinyStories——序列反而长 2.8%，还多背 3.2 倍词表参数。</li>
+  <li><b>训通用 / 网页文本模型：</b>用 OWT-32k。它在 OWT 上比 10k 少 27.6% 的 token，这部分省下来的算力通常远超多出来的 embedding 参数。</li>
+  <li><b>如果只想要一个通吃的分词器：</b>在混合语料（故事 + 网页，例如 1:4）上重训 32k，
+      并在预分词前清洗 HTML 分隔线与 mojibake——这样能避免把最高频的长槽位浪费在 <code>-----</code> 上。</li>
+  <li><b>不要把任何一方当“通用分词器”：</b>TinyStories 词表只有 18 个非 ASCII token，遇到中文、emoji 或代码会退化成逐字节编码（1 token ≈ 1–2 字节）。</li>
+</ul>
+
+<div class="foot">
+  数据：<code>~/tokcmp/results.json</code>、<code>~/tokcmp/extra.json</code>；脚本：<code>~/tokcmp/compare.py</code>、<code>~/tokcmp/extra.py</code>。
+  编码器复现了训练时的预分词正则 <code>'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+</code>
+  与 merges 的贪心顺序，已用「Louisville / homeless / Lily」等样本人工核对分词边界。评测集为两份 valid 文件，各 4 MiB。
+</div>
+
+</div>
+</body>
+</html>

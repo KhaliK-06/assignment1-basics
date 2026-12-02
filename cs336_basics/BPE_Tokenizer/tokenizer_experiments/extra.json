@@ -1,0 +1,62 @@
+{
+ "TS-10k@TinyStories": {
+  "tokens": 1019078,
+  "pretokens": 1010368,
+  "vocab_used": 7103,
+  "vocab_used_1pct": 820,
+  "tokens_to_cover_50": 42,
+  "tokens_to_cover_80": 285,
+  "tokens_to_cover_90": 742,
+  "tokens_to_cover_95": 1494,
+  "tokens_per_100chars": 24.30760240195114,
+  "id_ge_8192_used": 891,
+  "share_ids_ge_8192": 0.0019498016834825205,
+  "bytes_per_token": 4.11566435542716,
+  "tokens_per_word": 1.0086206213973523
+ },
+ "OWT-32k@TinyStories": {
+  "tokens": 1047483,
+  "pretokens": 1010368,
+  "vocab_used": 6883,
+  "vocab_used_1pct": 863,
+  "tokens_to_cover_50": 45,
+  "tokens_to_cover_80": 312,
+  "tokens_to_cover_90": 803,
+  "tokens_to_cover_95": 1541,
+  "tokens_per_100chars": 24.985133902216496,
+  "id_ge_8192_used": 3484,
+  "share_ids_ge_8192": 0.09254279067058845,
+  "bytes_per_token": 4.0040582997528364,
+  "tokens_per_word": 1.036734140432001
+ },
+ "TS-10k@OWT": {
+  "tokens": 1308075,
+  "pretokens": 866171,
+  "vocab_used": 8328,
+  "vocab_used_1pct": 1375,
+  "tokens_to_cover_50": 145,
+  "tokens_to_cover_80": 857,
+  "tokens_to_cover_90": 1754,
+  "tokens_to_cover_95": 2772,
+  "tokens_per_100chars": 31.464638227920812,
+  "id_ge_8192_used": 1330,
+  "share_ids_ge_8192": 0.028886722856105346,
+  "bytes_per_token": 3.205063165338379,
+  "tokens_per_word": 1.5101810150651547
+ },
+ "OWT-32k@OWT": {
+  "tokens": 947277,
+  "pretokens": 866171,
+  "vocab_used": 28319,
+  "vocab_used_1pct": 1149,
+  "tokens_to_cover_50": 206,
+  "tokens_to_cover_80": 3223,
+  "tokens_to_cover_90": 7743,
+  "tokens_to_cover_95": 12830,
+  "tokens_per_100chars": 22.785947370471984,
+  "id_ge_8192_used": 20580,
+  "share_ids_ge_8192": 0.13363250664800264,
+  "bytes_per_token": 4.425804701264783,
+  "tokens_per_word": 1.0936373995435082
+ }
+}
