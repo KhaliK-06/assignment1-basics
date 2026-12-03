@@ -1,5 +1,6 @@
 import importlib.metadata
 from .BPE_Tokenizer import train_bpe, tokenizer
+from . import basic_blocks, transformer_block
 
 
 try:

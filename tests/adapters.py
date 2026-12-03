@@ -29,8 +29,9 @@ def run_linear(
     Returns:
         Float[Tensor, "... d_out"]: The transformed output of your linear module.
     """
-
-    raise NotImplementedError
+    linear = cs336_basics.basic_blocks.Linear(d_in, d_out)
+    linear.load_state_dict({"weights": weights})
+    return linear.forward(in_features)
 
 
 def run_embedding(
@@ -51,8 +52,9 @@ def run_embedding(
     Returns:
         Float[Tensor, "... d_model"]: Batch of embeddings returned by your Embedding layer.
     """
-
-    raise NotImplementedError
+    embedding = cs336_basics.basic_blocks.Embedding(vocab_size, d_model)
+    embedding.load_state_dict({"weights": weights})
+    return embedding.forward(token_ids)
 
 
 def run_swiglu(
@@ -84,7 +86,9 @@ def run_swiglu(
     # swiglu.w1.weight.data = w1_weight
     # swiglu.w2.weight.data = w2_weight
     # swiglu.w3.weight.data = w3_weight
-    raise NotImplementedError
+    swiglu = cs336_basics.transformer_block.SwiGLU(d_model, d_ff)
+    swiglu.load_state_dict({'w1.weights': w1_weight, 'w2.weights': w2_weight, 'w3.weights': w3_weight})
+    return swiglu.forward(in_features)
 
 
 def run_scaled_dot_product_attention(
@@ -379,7 +383,9 @@ def run_rmsnorm(
         Float[Tensor,"... d_model"]: Tensor of with the same shape as `in_features` with the output of running
         RMSNorm of the `in_features`.
     """
-    raise NotImplementedError
+    rmsnorm = cs336_basics.transformer_block.RMSNorm(d_model, eps)
+    rmsnorm.load_state_dict({"weights": weights})
+    return rmsnorm.forward(in_features)
 
 
 def run_silu(in_features: Float[Tensor, " ..."]) -> Float[Tensor, " ..."]:
@@ -393,7 +399,7 @@ def run_silu(in_features: Float[Tensor, " ..."]) -> Float[Tensor, " ..."]:
         Float[Tensor,"..."]: of with the same shape as `in_features` with the output of applying
         SiLU to each element.
     """
-    raise NotImplementedError
+    return cs336_basics.transformer_block.SiLU(in_features)
 
 
 def run_get_batch(
@@ -560,7 +566,7 @@ def get_tokenizer(
     Returns:
         A BPE tokenizer that uses the provided vocab, merges, and special tokens.
     """
-    return cs336_basics.Tokenizer(vocab, merges, special_tokens)
+    return cs336_basics.tokenizer.Tokenizer(vocab, merges, special_tokens)
 
 
 def run_train_bpe(
@@ -590,7 +596,7 @@ def run_train_bpe(
                 representing that <token1> was merged with <token2>.
                 Merges are ordered by order of creation.
     """
-    bpe_trainer = cs336_basics.BPE_Trainer(vocab_size, special_tokens)
+    bpe_trainer = cs336_basics.train_bpe.BPE_Trainer(vocab_size, special_tokens)
     vocab, merges = bpe_trainer.train_bpe(input_path)
 
     return vocab, merges
